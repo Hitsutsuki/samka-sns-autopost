@@ -1,0 +1,25 @@
+name: instagram-autopost
+on:
+  schedule:
+    - cron: '0 10 * * *'   # 毎日 10:00 UTC = 19:00 日本時間（GitHub の混雑で数分〜数十分遅れることがある）
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: autopost
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 post.py
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          MEDIA_BASE_URL: https://hitsutsuki.github.io/samka-sns-autopost
+      - name: 投稿記録を保存
+        if: always()
+        run: |
+          git config user.name autopost
+          git config user.email autopost@users.noreply.github.com
+          git add posted.json
+          git diff --cached --quiet || (git commit -m "posted $(TZ=Asia/Tokyo date +%F)" && git push)

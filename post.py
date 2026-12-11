@@ -1,0 +1,91 @@
+# -*- coding: utf-8 -*-
+"""queue.json のうち、今日（日本時間）の分を Instagram に投稿する。
+
+使い方:
+  python3 post.py --dry-run [--date 2026-12-13]   投稿せずに、何を出すかだけ表示
+  python3 post.py                                  本番（GitHub Actions から毎日19時に実行）
+必要な環境変数（GitHub の Secrets に入れる）: IG_USER_ID, IG_ACCESS_TOKEN, MEDIA_BASE_URL
+"""
+import argparse, datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+API = 'https://graph.instagram.com/v23.0'
+JST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def due(queue, posted, today):
+    return [q for q in queue if q['date'] == today and q['id'] not in posted]
+
+
+def call(method, path, **params):
+    params['access_token'] = os.environ['IG_ACCESS_TOKEN']
+    data = urllib.parse.urlencode(params).encode()
+    url = f'{API}/{path}'
+    req = urllib.request.Request(url, data=data if method == 'POST' else None, method=method)
+    if method == 'GET':
+        req = urllib.request.Request(url + '?' + data.decode())
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        # トークンを含むURLは出さず、APIのエラー本文だけ出す
+        raise SystemExit(f'API error {e.code} {path.split("?")[0]}: {e.read().decode()[:500]}')
+
+
+def wait_ready(cid, tries=60):
+    for _ in range(tries):
+        st = call('GET', cid, fields='status_code')['status_code']
+        if st == 'FINISHED':
+            return
+        if st in ('ERROR', 'EXPIRED'):
+            raise SystemExit(f'container {cid} status {st}')
+        time.sleep(10)
+    raise SystemExit(f'container {cid} not ready')
+
+
+def publish(item, base, uid):
+    url = lambda m: f'{base.rstrip("/")}/media/{m}'
+    if item['type'] == 'reel':
+        cid = call('POST', f'{uid}/media', media_type='REELS', video_url=url(item['media'][0]),
+                   caption=item['caption'], share_to_feed='true')['id']
+    else:
+        kids = [call('POST', f'{uid}/media', image_url=url(m), is_carousel_item='true')['id'] for m in item['media']]
+        for k in kids:
+            wait_ready(k)
+        cid = call('POST', f'{uid}/media', media_type='CAROUSEL', children=','.join(kids),
+                   caption=item['caption'])['id']
+    wait_ready(cid)
+    return call('POST', f'{uid}/media_publish', creation_id=cid)['id']
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--date')
+    a = ap.parse_args()
+    here = os.path.dirname(os.path.abspath(__file__))
+    queue = json.load(open(os.path.join(here, 'queue.json'), encoding='utf-8'))
+    ppath = os.path.join(here, 'posted.json')
+    posted = json.load(open(ppath, encoding='utf-8'))
+    today = a.date or datetime.datetime.now(JST).strftime('%Y-%m-%d')
+    items = due(queue, posted, today)
+    print(f'{today}: {len(items)} 件')
+    for it in items:
+        print(f"- {it['id']} ({len(it['media'])} files)")
+        if a.dry_run:
+            print(it['caption'])
+            continue
+        mid = publish(it, os.environ['MEDIA_BASE_URL'], os.environ['IG_USER_ID'])
+        posted[it['id']] = {'media_id': mid, 'at': datetime.datetime.now(JST).isoformat(timespec='seconds')}
+        json.dump(posted, open(ppath, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)  # 1件ごとに保存し二重投稿を防ぐ
+        print(f'  投稿しました media_id={mid}')
+
+
+def _selftest():
+    q = [{'id': 'a', 'date': '2026-12-13'}, {'id': 'b', 'date': '2026-12-13'}, {'id': 'c', 'date': '2026-12-14'}]
+    assert [x['id'] for x in due(q, {'a': {}}, '2026-12-13')] == ['b']
+    assert due(q, {}, '2026-12-15') == []
+
+
+if __name__ == '__main__':
+    _selftest()
+    main()
