@@ -8,7 +8,15 @@
 """
 import argparse, datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
-API = 'https://graph.instagram.com/v23.0'
+# トークンの種類で接続先を選ぶ: Instagramユーザートークン(IGで始まる)は graph.instagram.com、
+# Facebook/システムユーザートークン(EAAで始まる)は graph.facebook.com。IG_API_BASE を設定すればそれを優先する
+def api_base():
+    if os.environ.get('IG_API_BASE'):
+        return os.environ['IG_API_BASE'].rstrip('/')
+    host = 'graph.instagram.com' if os.environ.get('IG_ACCESS_TOKEN', '').strip().startswith('IG') else 'graph.facebook.com'
+    return f'https://{host}/v23.0'
+
+
 JST = datetime.timezone(datetime.timedelta(hours=9))
 
 
@@ -17,9 +25,9 @@ def due(queue, posted, today):
 
 
 def call(method, path, **params):
-    params['access_token'] = os.environ['IG_ACCESS_TOKEN']
+    params['access_token'] = os.environ['IG_ACCESS_TOKEN'].strip()  # 貼り付け時の改行・空白を除く
     data = urllib.parse.urlencode(params).encode()
-    url = f'{API}/{path}'
+    url = f'{api_base()}/{path}'
     req = urllib.request.Request(url, data=data if method == 'POST' else None, method=method)
     if method == 'GET':
         req = urllib.request.Request(url + '?' + data.decode())
@@ -64,8 +72,8 @@ def main():
     ap.add_argument('--check', action='store_true', help='投稿せずにトークンとアカウントだけ確認')
     a = ap.parse_args()
     if a.check:
-        me = call('GET', os.environ['IG_USER_ID'], fields='username,account_type')
-        print(f"OK: @{me.get('username')} ({me.get('account_type')})")
+        me = call('GET', os.environ['IG_USER_ID'].strip(), fields='username')
+        print(f"OK: @{me.get('username')}")
         return
     here = os.path.dirname(os.path.abspath(__file__))
     queue = json.load(open(os.path.join(here, 'queue.json'), encoding='utf-8'))
@@ -79,7 +87,7 @@ def main():
         if a.dry_run:
             print(it['caption'])
             continue
-        mid = publish(it, os.environ['MEDIA_BASE_URL'], os.environ['IG_USER_ID'])
+        mid = publish(it, os.environ['MEDIA_BASE_URL'], os.environ['IG_USER_ID'].strip())
         posted[it['id']] = {'media_id': mid, 'at': datetime.datetime.now(JST).isoformat(timespec='seconds')}
         json.dump(posted, open(ppath, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)  # 1件ごとに保存し二重投稿を防ぐ
         print(f'  投稿しました media_id={mid}')
