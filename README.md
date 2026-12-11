@@ -11,15 +11,15 @@
 ## 最初の準備（代表）
 
 1. @samka_app をプロアカウント（ビジネスまたはクリエイター）にする
-2. Meta for Developers（developers.facebook.com）でアプリを作り、「Instagram API（Instagramログイン）」を追加して @samka_app をつなぐ
-3. 権限 `instagram_business_basic` と `instagram_business_content_publish` で長期アクセストークン（60日有効）を発行する
+2. Meta for Developers（developers.facebook.com）でアプリを作り、ユースケース「Instagramでメッセージとコンテンツを管理」を追加して、SamKaのビジネスポートフォリオ（samka_app）に紐づける。新しいアプリでは「Instagramログイン」方式は選べないため、「統合ログイン（Unified login）」の設定を使う
+3. @samka_app をInstagramテスターとして追加・承認し、「トークンを生成」でアクセストークンを発行する（post.py はトークンの種類を見て接続先を自動で選ぶ）
 4. このリポジトリの Settings → Secrets and variables → Actions に次の2つを登録する（トークンはチャットに貼らない）
-   - `IG_USER_ID`：Instagram のユーザーID
-   - `IG_ACCESS_TOKEN`：長期アクセストークン
+   - `IG_USER_ID`：@samka_app の Instagram ビジネスアカウントID
+   - `IG_ACCESS_TOKEN`：発行したアクセストークン
 5. Actions タブで「instagram-autopost」を開き、Run workflow を押す。「確認だけ」にチェックが入ったまま実行すると、投稿せずにトークンとアカウント名だけ確認できる（ログに「OK: @samka_app」と出れば準備完了）。チェックを外すと、その日の分を投稿する
 
 ## 注意
 
-- トークンは60日で切れます。期限前に発行し直して Secret を差し替えてください
+- トークンの有効期限は発行画面の表示に従います。期限があるもの（Instagramユーザートークンは60日）は、期限前に発行し直して Secret を差し替えてください
 - その日の実行が失敗した投稿は、翌日には自動で出し直しません。Actions のメール通知を見て、Run workflow で出し直すか日付を直してください
 - 投稿を止めたいときは、Actions タブでワークフローを Disable にします
