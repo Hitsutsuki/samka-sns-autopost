@@ -16,7 +16,7 @@
 4. このリポジトリの Settings → Secrets and variables → Actions に次の2つを登録する（トークンはチャットに貼らない）
    - `IG_USER_ID`：Instagram のユーザーID
    - `IG_ACCESS_TOKEN`：長期アクセストークン
-5. Actions タブで「instagram-autopost」を開き、Run workflow で動作を確認する（その日の分がなければ「0 件」で終わる）
+5. Actions タブで「instagram-autopost」を開き、Run workflow を押す。「確認だけ」にチェックが入ったまま実行すると、投稿せずにトークンとアカウント名だけ確認できる（ログに「OK: @samka_app」と出れば準備完了）。チェックを外すと、その日の分を投稿する
 
 ## 注意
 

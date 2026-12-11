@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '0 10 * * *'   # 毎日 10:00 UTC = 19:00 日本時間（GitHub の混雑で数分〜数十分遅れることがある）
   workflow_dispatch:
+    inputs:
+      check:
+        description: '確認だけ（投稿しない）'
+        type: boolean
+        default: true
 permissions:
   contents: write
 concurrency: autopost
@@ -11,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 post.py
+      - run: python3 post.py ${{ inputs.check && '--check' || '' }}
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}

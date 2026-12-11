@@ -61,7 +61,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--date')
+    ap.add_argument('--check', action='store_true', help='投稿せずにトークンとアカウントだけ確認')
     a = ap.parse_args()
+    if a.check:
+        me = call('GET', os.environ['IG_USER_ID'], fields='username,account_type')
+        print(f"OK: @{me.get('username')} ({me.get('account_type')})")
+        return
     here = os.path.dirname(os.path.abspath(__file__))
     queue = json.load(open(os.path.join(here, 'queue.json'), encoding='utf-8'))
     ppath = os.path.join(here, 'posted.json')
