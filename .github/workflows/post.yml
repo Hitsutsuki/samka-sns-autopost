@@ -1,7 +1,8 @@
 name: instagram-autopost
 on:
   schedule:
-    - cron: '0 10 * * *'   # 毎日 10:00 UTC = 19:00 日本時間（GitHub の混雑で数分〜数十分遅れることがある）
+    - cron: '0 19 * * *'   # 毎日19時（日本時間）。GitHub の混雑で数分〜数十分遅れることがある
+      timezone: 'Asia/Tokyo'  # 指定なしでは10時台（日本時間）に動いていた（12/13・12/14）
   workflow_dispatch:
     inputs:
       check:
