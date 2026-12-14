@@ -65,6 +65,25 @@ def publish(item, base, uid):
     return call('POST', f'{uid}/media_publish', creation_id=cid)['id']
 
 
+def verify(mid, tries=6):
+    """投稿後、Instagram 側の画像・動画が実際に読めるか確かめる（12/14 投稿3の4枚目が表示されなかったため）"""
+    for _ in range(tries):
+        d = call('GET', mid, fields='media_type,media_url,children{media_type,media_url}')
+        items = d.get('children', {}).get('data') or [d]
+        bad = []
+        for i, c in enumerate(items, 1):
+            try:
+                with urllib.request.urlopen(c.get('media_url', ''), timeout=60) as r:
+                    if len(r.read(2048)) < 2048:
+                        bad.append(i)
+            except Exception:
+                bad.append(i)
+        if not bad:
+            return
+        time.sleep(30)
+    raise SystemExit(f'投稿 {mid} の {bad} 枚目が Instagram 上で表示されません。アプリで確認してください')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
@@ -74,6 +93,12 @@ def main():
     if a.check:
         me = call('GET', os.environ['IG_USER_ID'].strip(), fields='username')
         print(f"OK: @{me.get('username')}")
+        last = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'posted.json'), encoding='utf-8'))
+        if last:
+            k = list(last)[-1]
+            print(f'直近の投稿 {k} の表示を確認します')
+            verify(last[k]['media_id'], tries=1)
+            print('  表示を確認しました')
         return
     here = os.path.dirname(os.path.abspath(__file__))
     queue = json.load(open(os.path.join(here, 'queue.json'), encoding='utf-8'))
@@ -91,6 +116,8 @@ def main():
         posted[it['id']] = {'media_id': mid, 'at': datetime.datetime.now(JST).isoformat(timespec='seconds')}
         json.dump(posted, open(ppath, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)  # 1件ごとに保存し二重投稿を防ぐ
         print(f'  投稿しました media_id={mid}')
+        verify(mid)
+        print('  表示を確認しました')
 
 
 def _selftest():
