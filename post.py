@@ -73,13 +73,10 @@ def verify(mid, tries=6):
         bad = []
         for i, c in enumerate(items, 1):
             try:
-                req = urllib.request.Request(c['media_url'], headers={'User-Agent': 'Mozilla/5.0'})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    n = len(r.read(4096))
-                    if n < 2048:
+                with urllib.request.urlopen(c.get('media_url', ''), timeout=60) as r:
+                    if len(r.read(2048)) < 2048:
                         bad.append(i)
-            except Exception as e:  # URL はログ（公開）に出さない
-                print(f'  {i}枚目: {type(e).__name__} {getattr(e, "code", "")} media_url={"あり" if c.get("media_url") else "なし"}')
+            except Exception:
                 bad.append(i)
         if not bad:
             return
