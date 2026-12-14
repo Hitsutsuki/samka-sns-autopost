@@ -56,9 +56,13 @@ def publish(item, base, uid):
         cid = call('POST', f'{uid}/media', media_type='REELS', video_url=url(item['media'][0]),
                    caption=item['caption'], share_to_feed='true')['id']
     else:
-        kids = [call('POST', f'{uid}/media', image_url=url(m), is_carousel_item='true')['id'] for m in item['media']]
-        for k in kids:
+        # 1枚ずつ取り込みを待ってから次へ（一度に頼むと 12/14 投稿3の4枚目のように欠けることがあった）
+        kids = []
+        for m in item['media']:
+            k = call('POST', f'{uid}/media', image_url=url(m), is_carousel_item='true')['id']
             wait_ready(k)
+            kids.append(k)
+            time.sleep(5)
         cid = call('POST', f'{uid}/media', media_type='CAROUSEL', children=','.join(kids),
                    caption=item['caption'])['id']
     wait_ready(cid)
