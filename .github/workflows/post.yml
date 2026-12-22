@@ -1,8 +1,10 @@
 name: instagram-autopost
 on:
   schedule:
-    - cron: '0 19 * * *'   # 毎日19時（日本時間）。GitHub の混雑で数分〜数十分遅れることがある
-      timezone: 'Asia/Tokyo'  # 指定なしでは10時台（日本時間）に動いていた（12/13・12/14）
+    # GitHub の定時実行は5〜10時間遅れることがある（12/16〜12/22の実績）。朝から1時間おきに起動を頼み、
+    # 19時までの5時間半以内に始まった回が post.py の中で19時まで待って投稿する（投稿済みなら何もしない）
+    - cron: '17 3-19 * * *'
+      timezone: 'Asia/Tokyo'
   workflow_dispatch:
     inputs:
       check:
@@ -15,6 +17,7 @@ concurrency: autopost
 jobs:
   post:
     runs-on: ubuntu-latest
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v4
       - run: python3 post.py ${{ inputs.check && '--check' || '' }}
